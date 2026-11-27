@@ -22,13 +22,14 @@ jobs:
         pip install -r requirements.txt
         pip install pyinstaller
     - name: Build EXE
-      run: pyinstaller --noconfirm --onefile --windowed --icon="profolio.ico" --name="ProFolio PDF" profolio.py
+      run: |
+        pyinstaller --noconfirm --onefile --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --name="ProFolio PDF" profolio.py
     - name: Create Installer Script
       run: |
         @"
         [Setup]
         AppName=ProFolio PDF
-        AppVersion=1.0
+        AppVersion=1.1
         DefaultDirName={autopf}\ProFolio PDF
         DefaultGroupName=ProFolio PDF
         OutputDir=installer
@@ -36,17 +37,27 @@ jobs:
         SetupIconFile=profolio.ico
         Compression=lzma2
         SolidCompression=yes
+        ChangesAssociations=yes
+
         [Files]
         Source: "dist\ProFolio PDF.exe"; DestDir: "{app}"; Flags: ignoreversion
+
         [Icons]
         Name: "{group}\ProFolio PDF"; Filename: "{app}\ProFolio PDF.exe"
         Name: "{autodesktop}\ProFolio PDF"; Filename: "{app}\ProFolio PDF.exe"
+
+        [Registry]
+        Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "ProFolioPDF.pdf"; ValueData: ""; Flags: uninsdeletevalue
+        Root: HKA; Subkey: "Software\Classes\ProFolioPDF.pdf"; ValueType: string; ValueName: ""; ValueData: "PDF Document"; Flags: uninsdeletekey
+        Root: HKA; Subkey: "Software\Classes\ProFolioPDF.pdf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\ProFolio PDF.exe,0"
+        Root: HKA; Subkey: "Software\Classes\ProFolioPDF.pdf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ProFolio PDF.exe"" ""%1"""
+        Root: HKA; Subkey: "Software\Classes\Applications\ProFolio PDF.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
         "@ | Out-File -FilePath setup.iss -Encoding ASCII
     - name: Build Installer
       run: iscc setup.iss
     - name: Publish Release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v1.0.${{ github.run_number }}
-        name: ProFolio PDF v1.0.${{ github.run_number }}
+        tag_name: v1.1.${{ github.run_number }}
+        name: ProFolio PDF v1.1.${{ github.run_number }}
         files: installer/ProFolio_PDF_Setup.exe
