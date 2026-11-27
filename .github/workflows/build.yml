@@ -23,20 +23,21 @@ jobs:
         pip install pyinstaller
     - name: Build EXE
       run: |
-        pyinstaller --noconfirm --onefile --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --name="ProFolio PDF" profolio.py
+        pyinstaller --noconfirm --onefile --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --collect-all="tkinterdnd2" --collect-all="customtkinter" --collect-all="PyQt6" --collect-all="PySide6" --name="ProFolio PDF" profolio.py
     - name: Create Installer Script
       run: |
         @"
         [Setup]
         AppName=ProFolio PDF
-        AppVersion=1.1
-        DefaultDirName={autopf}\ProFolio PDF
+        AppVersion=1.2
+        DefaultDirName={localappdata}\Programs\ProFolio PDF
         DefaultGroupName=ProFolio PDF
         OutputDir=installer
         OutputBaseFilename=ProFolio_PDF_Setup
         SetupIconFile=profolio.ico
         Compression=lzma2
         SolidCompression=yes
+        PrivilegesRequired=lowest
         ChangesAssociations=yes
 
         [Files]
@@ -47,17 +48,20 @@ jobs:
         Name: "{autodesktop}\ProFolio PDF"; Filename: "{app}\ProFolio PDF.exe"
 
         [Registry]
-        Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "ProFolioPDF.pdf"; ValueData: ""; Flags: uninsdeletevalue
-        Root: HKA; Subkey: "Software\Classes\ProFolioPDF.pdf"; ValueType: string; ValueName: ""; ValueData: "PDF Document"; Flags: uninsdeletekey
-        Root: HKA; Subkey: "Software\Classes\ProFolioPDF.pdf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\ProFolio PDF.exe,0"
-        Root: HKA; Subkey: "Software\Classes\ProFolioPDF.pdf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ProFolio PDF.exe"" ""%1"""
-        Root: HKA; Subkey: "Software\Classes\Applications\ProFolio PDF.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
+        Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "ProFolioPDF.pdf"; ValueData: ""; Flags: uninsdeletevalue
+        Root: HKCU; Subkey: "Software\Classes\ProFolioPDF.pdf"; ValueType: string; ValueName: ""; ValueData: "PDF Document"; Flags: uninsdeletekey
+        Root: HKCU; Subkey: "Software\Classes\ProFolioPDF.pdf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\ProFolio PDF.exe,0"
+        Root: HKCU; Subkey: "Software\Classes\ProFolioPDF.pdf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ProFolio PDF.exe"" ""%1"""
+        Root: HKCU; Subkey: "Software\Classes\Applications\ProFolio PDF.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
+
+        [Run]
+        Filename: "{app}\ProFolio PDF.exe"; Description: "Launch ProFolio PDF"; Flags: nowait postinstall skipifsilent
         "@ | Out-File -FilePath setup.iss -Encoding ASCII
     - name: Build Installer
       run: iscc setup.iss
     - name: Publish Release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v1.1.${{ github.run_number }}
-        name: ProFolio PDF v1.1.${{ github.run_number }}
+        tag_name: v1.2.${{ github.run_number }}
+        name: ProFolio PDF v1.2.${{ github.run_number }}
         files: installer/ProFolio_PDF_Setup.exe
