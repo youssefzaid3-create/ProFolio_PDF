@@ -1,0 +1,52 @@
+name: Build ProFolio PDF Installer
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+    - name: Build EXE
+      run: pyinstaller --noconfirm --onefile --windowed --icon="profolio.ico" --name="ProFolio PDF" profolio.py
+    - name: Create Installer Script
+      run: |
+        @"
+        [Setup]
+        AppName=ProFolio PDF
+        AppVersion=1.0
+        DefaultDirName={autopf}\ProFolio PDF
+        DefaultGroupName=ProFolio PDF
+        OutputDir=installer
+        OutputBaseFilename=ProFolio_PDF_Setup
+        SetupIconFile=profolio.ico
+        Compression=lzma2
+        SolidCompression=yes
+        [Files]
+        Source: "dist\ProFolio PDF.exe"; DestDir: "{app}"; Flags: ignoreversion
+        [Icons]
+        Name: "{group}\ProFolio PDF"; Filename: "{app}\ProFolio PDF.exe"
+        Name: "{autodesktop}\ProFolio PDF"; Filename: "{app}\ProFolio PDF.exe"
+        "@ | Out-File -FilePath setup.iss -Encoding ASCII
+    - name: Build Installer
+      run: iscc setup.iss
+    - name: Publish Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v1.0.${{ github.run_number }}
+        name: ProFolio PDF v1.0.${{ github.run_number }}
+        files: installer/ProFolio_PDF_Setup.exe
