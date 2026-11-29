@@ -23,7 +23,7 @@ jobs:
         pip install pyinstaller
     - name: Build EXE
       run: |
-        pyinstaller --noconfirm --onedir --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --hidden-import="pymupdf" --hidden-import="fitz" --exclude-module="PySide6" --exclude-module="customtkinter" --exclude-module="tkinterdnd2" --exclude-module="tkinter" --exclude-module="PyQt6.QtWebEngineCore" --exclude-module="PyQt6.QtWebEngineWidgets" --exclude-module="PyQt6.Qt3DCore" --exclude-module="PyQt6.Qt3DRender" --exclude-module="PyQt6.QtQml" --exclude-module="PyQt6.QtQuick" --exclude-module="PyQt6.QtMultimedia" --exclude-module="PyQt6.QtNetwork" --exclude-module="PyQt6.QtSql" --name="ProFolio PDF" profolio.py
+        pyinstaller --noconfirm --onedir --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --hidden-import="pymupdf" --hidden-import="fitz" --exclude-module="PyQt6" --exclude-module="customtkinter" --exclude-module="tkinterdnd2" --exclude-module="tkinter" --exclude-module="PySide6.QtWebEngineCore" --exclude-module="PySide6.QtWebEngineWidgets" --exclude-module="PySide6.Qt3DCore" --exclude-module="PySide6.Qt3DRender" --exclude-module="PySide6.QtQml" --exclude-module="PySide6.QtQuick" --exclude-module="PySide6.QtMultimedia" --exclude-module="PySide6.QtNetwork" --exclude-module="PySide6.QtSql" --name="ProFolio PDF" profolio.py
     - name: Create Installer Script
       run: |
         @"
