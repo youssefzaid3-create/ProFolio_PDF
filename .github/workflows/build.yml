@@ -23,7 +23,7 @@ jobs:
         pip install pyinstaller
     - name: Build EXE
       run: |
-        pyinstaller --noconfirm --onefile --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --collect-all="tkinterdnd2" --collect-all="customtkinter" --collect-all="PyQt6" --collect-all="PySide6" --name="ProFolio PDF" profolio.py
+        pyinstaller --noconfirm --onedir --windowed --icon="profolio.ico" --add-data="profolio.ico;." --hidden-import="fluent_icons" --hidden-import="pymupdf" --hidden-import="fitz" --exclude-module="PySide6" --exclude-module="customtkinter" --exclude-module="tkinterdnd2" --exclude-module="tkinter" --exclude-module="PyQt6.QtWebEngineCore" --exclude-module="PyQt6.QtWebEngineWidgets" --exclude-module="PyQt6.Qt3DCore" --exclude-module="PyQt6.Qt3DRender" --exclude-module="PyQt6.QtQml" --exclude-module="PyQt6.QtQuick" --exclude-module="PyQt6.QtMultimedia" --exclude-module="PyQt6.QtNetwork" --exclude-module="PyQt6.QtSql" --name="ProFolio PDF" profolio.py
     - name: Create Installer Script
       run: |
         @"
@@ -41,7 +41,7 @@ jobs:
         ChangesAssociations=yes
 
         [Files]
-        Source: "dist\ProFolio PDF.exe"; DestDir: "{app}"; Flags: ignoreversion
+        Source: "dist\ProFolio PDF\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
         [Icons]
         Name: "{group}\ProFolio PDF"; Filename: "{app}\ProFolio PDF.exe"
