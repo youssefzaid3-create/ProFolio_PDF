@@ -579,7 +579,13 @@ def _fluent_icon(name, color, size):
     return QIcon(pm)
 
 
+_ICON_CACHE = {}
 def make_icon(name, color, size=64, accent=None, style=None):
+    st = style or cget("icon_style")
+    ac = accent if accent is not None else cget("accent")
+    ck = (name, QColor(color).name(), size, QColor(ac).name(), st)
+    if ck in _ICON_CACHE:
+        return _ICON_CACHE[ck]
     if (style or cget("icon_style")) == "Fluent":
         ic = _fluent_icon(name, color, size)
         if ic is not None:
@@ -596,7 +602,9 @@ def make_icon(name, color, size=64, accent=None, style=None):
     if name == "redo" or mirror:
         p.translate(24, 0); p.scale(-1, 1); name = "undo" if name == "redo" else "rotr"
     (ICONS.get(name) or ICONS["info"])(p, k); p.end()
-    return QIcon(pm)
+    ic = QIcon(pm)
+    _ICON_CACHE[ck] = ic
+    return ic
 
 
 # ───────────────────────── helpers ─────────────────────────
@@ -1907,14 +1915,14 @@ class DocTab(QWidget):
             return
         if cget("lazy_thumbs") and self.thumbs.count() > 60:
             self._fill_visible_thumbs(job); return
-        for k in range(i, min(i + 3, self.thumbs.count())):
+        for k in range(i, min(i + 6, self.thumbs.count())):
             it = self.thumbs.item(k)
             if it.data(Qt.ItemDataRole.UserRole) is None:
                 continue
             pg = self.doc[it.data(Qt.ItemDataRole.UserRole)]
             z = cget("thumb") / pg.rect.width
             it.setIcon(QIcon(QPixmap.fromImage(qimg(pg.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False)))))
-        QTimer.singleShot(1, lambda: self.fill_thumbs(job, i + 3))
+        QTimer.singleShot(0, lambda: self.fill_thumbs(job, i + 6))
 
     def thumbs_moved(self, *a):
         order = [self.thumbs.item(r).data(Qt.ItemDataRole.UserRole) for r in range(self.thumbs.count())]
@@ -4262,7 +4270,7 @@ def main():
             splash.finish(w)
         for a in files:
             w.open_path(a)
-    QTimer.singleShot(max(0, 1300 - int((time.time() - t0) * 1000)) if splash else 0, go)
+    QTimer.singleShot(0, go)
     sys.exit(app.exec())
 
 
