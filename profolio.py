@@ -17,7 +17,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtPrintSupport import QPrinter, QPrinterInfo
 from PySide6.QtWidgets import *
 
-APP, VER = "ProFolio", "5.0.0"
+APP, VER = "ProFolio", "5.1.0"
 FONT_DIR = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts")
 STAMPS = {"APPROVED": (0, .5, 0), "DRAFT": (.6, .6, .6), "CONFIDENTIAL": (.8, 0, 0),
           "PAID": (0, .4, .8), "VOID": (.8, 0, 0), "COPY": (.4, .4, .4),
@@ -33,7 +33,7 @@ DEFAULTS = dict(
     print_sizing="Fit", print_duplex="Off", print_per="1", print_remember=True, hidden_tools="",
     language="en", default_tool="Hand", show_splash=True, show_welcome=True, remember_geom=True,
     zoom_step=20, layout="Single page", page_border=True, search_color="#ffeb3b", icon_color="Auto", rounded=True,
-    default_zoom="Fit width", sidebar=True, recent_max=10, undo_levels=15, confirm_delete=True,
+    default_zoom="Fit width", remember_pos=True, sidebar=True, recent_max=10, undo_levels=15, confirm_delete=True,
     restore_session=False, night=False,
     theme="Light", accent="#8E1B32", ui_font="Segoe UI", ui_size=10, show_status=True,
     main_style="Icon only", tools_style="Icon only", tools_pos="Top", icon_size=22,
@@ -58,7 +58,7 @@ MENU_ICONS = {"Home": "home", "New document": "add", "Open…": "open", "Save": 
               "Extract text to .txt…": "doc", "Document properties…": "info", "Close tab": "close", "Exit": "exit",
               "Undo": "undo", "Redo": "redo", "Find…": "search", "Zoom in": "zoomin", "Zoom out": "zoomout",
               "Fit width": "fitw", "Fit page": "fitp", "Dark interface": "moon", "Night mode for pages": "moon",
-              "Full screen": "fullscreen", "Show/hide sidebar": "sidebar", "Rotate right": "rotr", "Rotate left": "rotl",
+              "Full screen": "fullscreen", "Show/hide sidebar": "sidebar", "Next page": "down", "Previous page": "up", "Rotate right": "rotr", "Rotate left": "rotl",
               "Delete selected pages": "trash", "Insert blank page after": "addpage", "Duplicate pages": "copy",
               "Extract pages to new PDF…": "extract", "Insert pages from another PDF…": "insert", "Crop pages…": "crop",
               "Add page numbers / header / footer…": "hash", "Add watermark…": "drop", "Add bookmark here…": "bookmark",
@@ -97,7 +97,7 @@ AR = {
  "Find next": "التالي", "Find previous": "السابق", "Zoom in": "تكبير", "Zoom out": "تصغير",
  "Fit width": "ملاءمة العرض", "Fit page": "ملاءمة الصفحة", "Actual size (100%)": "الحجم الفعلي (100%)",
  "Dark interface": "واجهة داكنة", "Night mode for pages": "الوضع الليلي للصفحات", "Full screen": "ملء الشاشة",
- "Show/hide sidebar": "إظهار/إخفاء الشريط الجانبي", "Rotate right": "تدوير لليمين", "Rotate left": "تدوير لليسار",
+ "Show/hide sidebar": "إظهار/إخفاء الشريط الجانبي", "Next page": "الصفحة التالية", "Previous page": "الصفحة السابقة", "Rotate right": "تدوير لليمين", "Rotate left": "تدوير لليسار",
  "Delete selected pages": "حذف الصفحات المحددة", "Insert blank page after": "إدراج صفحة فارغة بعد",
  "Duplicate pages": "تكرار الصفحات", "Extract pages to new PDF…": "استخراج الصفحات إلى ملف جديد…",
  "Insert pages from another PDF…": "إدراج صفحات من ملف آخر…", "Crop pages…": "قص الصفحات…",
@@ -168,7 +168,7 @@ AR = {
  "General": "عام", "Appearance": "المظهر", "Toolbars": "أشرطة الأدوات", "Viewer": "العارض", "Printing": "الطباعة",
  "Language": "اللغة", "Default tool": "الأداة الافتراضية", "Show splash screen on start": "إظهار شاشة البداية عند التشغيل",
  "Show welcome page when no file is open": "إظهار صفحة الترحيب عند عدم فتح ملف", "Remember window size and position": "تذكّر حجم النافذة ومكانها",
- "Zoom when opening a file": "الزووم عند فتح ملف", "Show sidebar on open": "إظهار الشريط الجانبي عند الفتح",
+ "Zoom when opening a file": "الزووم عند فتح ملف", "Remember last page and zoom for each file": "تذكّر آخر صفحة وزووم لكل ملف", "Show sidebar on open": "إظهار الشريط الجانبي عند الفتح",
  "Night mode for pages (default)": "الوضع الليلي للصفحات (افتراضي)", "Recent files to keep": "عدد الملفات الأخيرة المحفوظة",
  "Undo levels": "مستويات التراجع", "Ask before deleting pages": "اسأل قبل حذف الصفحات", "Reopen last session on start": "إعادة فتح آخر جلسة عند التشغيل",
  "Remember last": "آخر زووم مستخدم", "Theme": "السمة (الثيم)", "Light": "فاتح", "Dark": "داكن", "System": "حسب النظام",
@@ -589,6 +589,7 @@ def make_icon(name, color, size=64, accent=None, style=None):
     if (style or cget("icon_style")) == "Fluent":
         ic = _fluent_icon(name, color, size)
         if ic is not None:
+            _ICON_CACHE[ck] = ic
             return ic
     pm = QPixmap(size, size); pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.scale(size / 24, size / 24)
@@ -850,7 +851,8 @@ def sc_overrides():
 
 def apply_theme(app, mode, accent, rounded=True, density="Comfortable", mica=False):
     global IS_DARK
-    app.setStyle("Fusion")
+    if app.style().objectName().lower() != "fusion":
+        app.setStyle("Fusion")
     hints = app.styleHints()
     if mode == "System":
         try:
@@ -884,8 +886,12 @@ def apply_theme(app, mode, accent, rounded=True, density="Comfortable", mica=Fal
     p.setColor(QPalette.ColorRole.Link, ui_accent(accent, dark))
     for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText):
         p.setColor(QPalette.ColorGroup.Disabled, role, QColor("#6b7078" if dark else "#9aa0a8"))
-    app.setPalette(p)
-    app.setStyleSheet(build_qss(dark, accent, rounded, density, mica))
+    pk = (dark, QColor(accent).name())
+    if getattr(app, "_pal_key", None) != pk:
+        app.setPalette(p); app._pal_key = pk
+    qss = build_qss(dark, accent, rounded, density, mica)
+    if qss != getattr(app, "_qss", None):
+        app.setStyleSheet(qss); app._qss = qss
 
 
 # ───────────────────────── printing engine ─────────────────────────
@@ -1265,6 +1271,16 @@ class PdfView(QGraphicsView):
         while self._cache_bytes > cap and len(self._cache) > 1:
             _, (p0, _, _) = self._cache.popitem(last=False); self._cache_bytes -= p0.width() * p0.height() * 4
 
+    def invalidate(self, pages):
+        """Re-render only the given pages (used after annotation edits that do not change page size)."""
+        ps = set(pages)
+        for k in [k for k in self._cache if k[0] in ps]:
+            pm = self._cache.pop(k)[0]; self._cache_bytes -= pm.width() * pm.height() * 4
+        for i in ps:
+            if i < len(self.pg):
+                self.pg[i][1].setPixmap(QPixmap()); self.rend[i] = None; self._live.discard(i)
+        self.refresh()
+
     def relayout(self):
         """Full rebuild (document changed / layout settings changed). Keeps the scroll position."""
         old = self.verticalScrollBar().value() if self.pg else 0
@@ -1423,14 +1439,13 @@ class PdfView(QGraphicsView):
             self.set_zoom(self.zoom * (k if e.angleDelta().y() > 0 else 1 / k))
             self.tab.main.zoom_changed(self.zoom)
         elif cget("smooth_scroll") and not self.large:
-            sb = self.verticalScrollBar()
-            target_val = sb.value() - e.angleDelta().y()
-            anim = QPropertyAnimation(sb, b"value", self)
-            anim.setDuration(160)
-            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-            anim.setStartValue(sb.value())
-            anim.setEndValue(max(sb.minimum(), min(sb.maximum(), target_val)))
-            anim.start()
+            sb = self.verticalScrollBar(); a = getattr(self, "_wanim", None)
+            if a is None:
+                a = self._wanim = QPropertyAnimation(sb, b"value", self); a.setDuration(150)
+                a.setEasingCurve(QEasingCurve.Type.OutCubic)
+            base = int(a.endValue()) if a.state() == QPropertyAnimation.State.Running else sb.value()
+            a.stop(); a.setStartValue(sb.value())
+            a.setEndValue(max(sb.minimum(), min(sb.maximum(), base - e.angleDelta().y()))); a.start()
         else:
             super().wheelEvent(e)
 
@@ -1817,11 +1832,23 @@ class DocTab(QWidget):
         self.view.relayout()
 
     # ---- editing core ----
-    def edit(self, fn):
-        self.undo.append(self.snap()); del self.undo[:-cget("undo_levels")]; self.redo.clear()
+    def edit(self, fn, pages=None):
+        snap = self.snap(); lim = cget("undo_levels") if len(snap) < 20000000 else 3
+        self.undo.append(snap); del self.undo[:-lim]; self.redo.clear()
+        n0 = len(self.doc)
         fn()
         self.set_modified(True)
-        self.view.relayout(); self.rebuild_side()
+        if pages is not None and len(self.doc) == n0:
+            self.view.invalidate(pages); self.refresh_thumbs(pages)
+        else:
+            self.view.relayout(); self.rebuild_side()
+
+    def refresh_thumbs(self, pages):
+        for p in pages:
+            it = self.thumbs.item(p)
+            if it is not None and it.data(Qt.ItemDataRole.UserRole) is not None and not it.icon().isNull():
+                pg = self.doc[p]; z = cget("thumb") / pg.rect.width
+                it.setIcon(QIcon(QPixmap.fromImage(qimg(pg.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False)))))
 
     def snap(self):
         return self.doc.tobytes() if len(self.doc) else b""
@@ -2256,6 +2283,7 @@ class SettingsDialog(QDialog):
         pg.head("Files")
         add(pg, "Zoom when opening a file", "default_zoom", combo(["Fit width", "Fit page", "100%", "Remember last"]))
         add(pg, "Show sidebar on open", "sidebar", T())
+        add(pg, "Remember last page and zoom for each file", "remember_pos", T())
         add(pg, "Recent files to keep", "recent_max", spin(0, 30))
         add(pg, "Undo levels", "undo_levels", spin(1, 50))
         add(pg, "Ask before deleting pages", "confirm_delete", T())
@@ -2556,8 +2584,7 @@ class WelcomePage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        outer = QVBoxLayout(self); outer.setContentsMargins(40, 20, 40, 70)
-        outer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        outer = QVBoxLayout(self); outer.setContentsMargins(20, 10, 20, 60)
         wrap = QFrame(); wrap.setObjectName("welcome_wrap"); wrap.setMaximumWidth(1040)
         cols = QHBoxLayout(wrap); cols.setContentsMargins(0, 0, 0, 0); cols.setSpacing(44)
 
@@ -2610,7 +2637,18 @@ class WelcomePage(QWidget):
         right.addWidget(hint)
         cols.addLayout(right, 9)
 
-        outer.addWidget(wrap); self.restyle()
+        self._cols = cols
+        sc = QScrollArea(); sc.setWidgetResizable(True); sc.setFrameShape(QFrame.Shape.NoFrame)
+        sc.setStyleSheet("QScrollArea{background:transparent;border:0}"); sc.viewport().setAutoFillBackground(False)
+        holder = QWidget(); holder.setAutoFillBackground(False)
+        hl_ = QVBoxLayout(holder); hl_.setContentsMargins(0, 0, 0, 0)
+        hl_.addWidget(wrap, 0, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
+        sc.setWidget(holder); outer.addWidget(sc)
+        self.restyle()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._cols.setDirection(QBoxLayout.Direction.TopToBottom if self.width() < 820 else QBoxLayout.Direction.LeftToRight)
 
     def restyle(self):
         for c in self.cards: c.restyle()
@@ -2713,7 +2751,7 @@ class CommandPalette(QDialog):
                 res.append((sc + len(name) * 0.01, e))
         res.sort(key=lambda x: x[0])
         self.list.clear()
-        for _, e in res[:60]:
+        for _, e in res[:25]:
             it = QListWidgetItem(); it.setData(Qt.ItemDataRole.UserRole, e[1]); self.list.addItem(it)
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(8, 5, 8, 5)
             ic = QLabel(); ic.setPixmap(e[2].pixmap(18, 18) if not e[2].isNull() else QPixmap()); ic.setFixedWidth(22)
@@ -2793,6 +2831,16 @@ class BottomGlassDock(QFrame):
                 self._active_btn = b
         QTimer.singleShot(0, self._place_ind)
 
+    def set_compact(self, c):
+        if c == getattr(self, "_compact", None):
+            return
+        self._compact = c
+        for b, _ in self._icon_btns[:2]: b.setVisible(not c)
+        for b, _, _ in self.segs: b.setVisible(not c)
+        if c: self.ind.hide()
+        else: self.refresh_look()
+        self.adjustSize()
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._place_ind(False)
@@ -2817,11 +2865,13 @@ class BottomGlassDock(QFrame):
     def set_reading_mode(self, theme_val, sepia_val):
         CFG.setValue("theme", theme_val)
         CFG.setValue("sepia_mode", sepia_val)
-        self.win.apply_settings()
         for i in range(self.win.tabs.count()):
-            v = self.win.tabs.widget(i).view
-            v.night = (theme_val == "Dark")
-            v.relayout()
+            self.win.tabs.widget(i).view.night = (theme_val == "Dark")
+        self.win._did_relayout = False
+        self.win.apply_settings()
+        if not self.win._did_relayout:
+            for i in range(self.win.tabs.count()):
+                self.win.tabs.widget(i).view.relayout()
         self.refresh_look(); self.adjustSize()
 
 
@@ -2858,7 +2908,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.cfg = QSettings("ProFolio", "ProFolio")
-        self.setWindowTitle(f"{app_name()} {VER}"); self.resize(1280, 820); self.setAcceptDrops(True)
+        self.setWindowTitle(f"{app_name()} {VER}"); self.resize(1280, 820); self.setMinimumSize(420, 320); self.setAcceptDrops(True)
         self.tabs = DocTabs(self); self.tabs.setTabsClosable(True); self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self.tab_changed)
@@ -2895,7 +2945,6 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.status_page)
         self.night.setChecked(cget("night"))
         self.width.setValue(cget("width")); self.fsize.setValue(cget("fsize")); self.paint_color()
-        self.apply_settings()
         unified_menu = QMenu(self)
         for act in self.menuBar().actions():
             if act.menu():
@@ -3006,6 +3055,8 @@ class MainWindow(QMainWindow):
         self.night = self.act(m, "Night mode for pages", self.toggle_night, checkable=True)
         self.act(m, "Full screen", self.toggle_full, "F11")
         self.act(m, "Show/hide sidebar", lambda: self.tab and self.tab.side.setVisible(not self.tab.side.isVisible()), "F4")
+        self.act(m, "Next page", lambda: self.scroll_page(1), "Shift+Down")
+        self.act(m, "Previous page", lambda: self.scroll_page(-1), "Shift+Up")
 
         m = mb.addMenu("&Pages")
         self.act(m, "Rotate right", lambda: self.rotate(90), "Ctrl+Shift+Plus")
@@ -3112,6 +3163,7 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         if hasattr(self, "bottom_dock"):
+            self.bottom_dock.set_compact(self.size().width() < 760)
             self.bottom_dock.adjustSize()
             self.bottom_dock.move((self.size().width() - self.bottom_dock.width()) // 2, self.size().height() - self.bottom_dock.height() - 14)
             self.bottom_dock.raise_()
@@ -3140,6 +3192,16 @@ class MainWindow(QMainWindow):
         elif m == "100%": t.view.set_zoom(1.0)
         else: t.view.set_zoom(float(CFG.value("last_zoom", 1.0)))
         self.zoom_changed(t.view.zoom)
+
+    def scroll_page(self, d):
+        """Jump a whole page down (d=1) or up (d=-1); in two-page layout it moves by a full row."""
+        t = self.tab
+        if not (t and len(t.doc)):
+            return
+        step = 2 if cget("layout") == "Two pages" else 1
+        v = t.view; n = max(0, min(len(t.doc) - 1, v.current_page() + d * step))
+        if n != v.current_page():
+            v.goto(n)
 
     def zoom_by(self, k):
         if self.tab:
@@ -3407,7 +3469,9 @@ class MainWindow(QMainWindow):
     def apply_settings(self):
         global TEXT_FONT
         app = QApplication.instance()
-        app.setFont(QFont(cget("ui_font"), cget("ui_size")))
+        _f = QFont(cget("ui_font"), cget("ui_size")); _c = app.font()
+        if _c.family() != _f.family() or _c.pointSize() != _f.pointSize():
+            app.setFont(_f)
         set_language(cget("language"))
         apply_theme(app, cget("theme"), QColor(cget("accent")), cget("rounded"), cget("density"), mica_on())
         self.dark.blockSignals(True); self.dark.setChecked(IS_DARK); self.dark.blockSignals(False)
@@ -3433,25 +3497,35 @@ class MainWindow(QMainWindow):
         m = cget("autosave_min")
         self.auto.start(m * 60000) if m else self.auto.stop()
         self.refresh_icons(); self.paint_color()
-        for i in range(self.tabs.count()):
-            t = self.tabs.widget(i)
-            t.view.setBackgroundBrush(view_bg_color()); t.view.relayout(); t.apply_thumb_size()
+        vsig = (str(cget("view_bg")), cget("gap"), str(cget("layout")), cget("page_border"), cget("page_shadow"),
+                str(cget("render_quality")), cget("large_file_pages"), cget("sepia_mode"), cget("thumb"),
+                str(cget("search_color")), IS_DARK, self.tabs.count())
+        if vsig != getattr(self, "_vsig", None):
+            self._vsig = vsig; self._did_relayout = True
+            for i in range(self.tabs.count()):
+                t = self.tabs.widget(i)
+                t.view.setBackgroundBrush(view_bg_color()); t.view.relayout(); t.apply_thumb_size()
         self.refresh_recent()
         retranslate(self); self.update_stack()
         win11_style(self)
-        enable_luxury_glass(self, bool(cget("luxury_glass")), IS_DARK)
+        lux = (bool(cget("luxury_glass")), IS_DARK)
+        if lux != getattr(self, "_lux", None):
+            enable_luxury_glass(self, lux[0], IS_DARK); self._lux = lux
         ic_px = {"Compact": 18, "Medium": 22, "Large": 28}.get(cget("toolbar_size"), 18)
         show_names = bool(cget("show_tool_names"))
         flat = cget("toolbar_mode") != "Floating Pill" or cget("bar_style") == "Flat"
         bpx = bar_px_map()
         QTimer.singleShot(0, self.apply_bar_look)
-        for tb_obj in self.findChildren(QToolBar):
-            px_ = int(bpx.get(tb_obj.objectName(), ic_px)); tb_obj.setIconSize(QSize(px_, px_))
-            tb_obj.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if show_names else Qt.ToolButtonStyle.ToolButtonIconOnly)
-            tb_obj.setStyleSheet(""); tb_obj.setProperty("flat", flat)
-            tb_obj.style().unpolish(tb_obj); tb_obj.style().polish(tb_obj)
+        bsig = (ic_px, show_names, flat, json.dumps(bpx, sort_keys=True), getattr(app, "_qss", ""))
+        if bsig != getattr(self, "_bsig", None):
+            self._bsig = bsig
+            for tb_obj in self.findChildren(QToolBar):
+                px_ = int(bpx.get(tb_obj.objectName(), ic_px)); tb_obj.setIconSize(QSize(px_, px_))
+                tb_obj.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if show_names else Qt.ToolButtonStyle.ToolButtonIconOnly)
+                tb_obj.setStyleSheet(""); tb_obj.setProperty("flat", flat)
+                tb_obj.style().unpolish(tb_obj); tb_obj.style().polish(tb_obj)
         QTimer.singleShot(0, self.fit_bar_rows); self._refresh_home_btn()
-        if hasattr(self, "welcome"):
+        if hasattr(self, "welcome") and self.stack.currentWidget() is self.welcome:
             self.welcome.restyle()
         if hasattr(self, "bottom_dock"):
             self.bottom_dock.refresh_look(); self.bottom_dock.adjustSize()
@@ -3510,7 +3584,7 @@ class MainWindow(QMainWindow):
             self.tabs.addTab(t, os.path.basename(path)); self.tabs.setCurrentWidget(t)
             r = [p for p in self.cfg.value("recent", [], list) if p != path]
             self.cfg.setValue("recent", [path] + r[:14]); self.cfg.setValue("dir", os.path.dirname(path))
-            self.refresh_recent(); t.view.night = self.night.isChecked(); self.default_zoom(t)
+            self.refresh_recent(); t.view.night = self.night.isChecked(); self.default_zoom(t); self.restore_pos(t)
         except Exception as e:
             QMessageBox.critical(self, APP, f"Could not open file:\n{e}")
 
@@ -3550,6 +3624,39 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 QMessageBox.critical(self, APP, str(e))
 
+    def _pos_map(self):
+        try:
+            d = json.loads(str(CFG.value("file_pos", "{}") or "{}"))
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    def save_pos(self, t):
+        try:
+            if not (cget("remember_pos") and t.path and len(t.doc)):
+                return
+            d = self._pos_map(); d.pop(t.path, None)
+            d[t.path] = [t.view.current_page(), round(t.view.zoom, 3)]
+            while len(d) > 200:
+                d.pop(next(iter(d)))
+            CFG.setValue("file_pos", json.dumps(d))
+        except Exception:
+            pass
+
+    def restore_pos(self, t):
+        try:
+            v = self._pos_map().get(t.path) if cget("remember_pos") and t.path else None
+            if not v or int(v[0]) <= 0 and abs(float(v[1]) - t.view.zoom) < 0.01:
+                return
+            pg, z = int(v[0]), float(v[1])
+            t.view.set_zoom(z); self.zoom_changed(t.view.zoom)
+            def go_():
+                if self.tabs.indexOf(t) >= 0 and 0 <= pg < len(t.doc):
+                    t.view.goto(pg)
+            QTimer.singleShot(80, go_)
+        except Exception:
+            pass
+
     def close_tab(self, i):
         t = self.tabs.widget(i)
         if t.modified:
@@ -3561,6 +3668,7 @@ class MainWindow(QMainWindow):
                 self.tabs.setCurrentIndex(i); self.save()
                 if t.modified:
                     return
+        self.save_pos(t)
         self.tabs.removeTab(i)
 
     def showEvent(self, e):
@@ -3663,30 +3771,30 @@ class MainWindow(QMainWindow):
                 if tool == "highlight":
                     a.set_opacity(cget("hl_opacity") / 100)
                 self.meta(a); a.update()
-            t.edit(f)
+            t.edit(f, pages=[pn])
         elif tool == "note":
             txt, ok = QInputDialog.getMultiLineText(self, "Note", "Note text:")
             if ok and txt:
                 def f():
                     a = page.add_text_annot(p0, txt); a.set_colors(stroke=(1, .85, 0)); self.meta(a); a.update()
-                t.edit(f)
+                t.edit(f, pages=[pn])
         elif tool == "text":
             txt, ok = QInputDialog.getMultiLineText(self, "Add text", "Text (Arabic supported):")
             if ok and txt:
                 box = dr if not tiny and dr.width > 20 else fitz.Rect(p0.x, p0.y, p0.x + 220, p0.y + fs * 3)
-                t.edit(lambda: add_text(page, box, txt, fs, col))
+                t.edit(lambda: add_text(page, box, txt, fs, col), pages=[pn])
         elif tool == "ink":
             def f():
                 a = page.add_ink_annot([[tuple(p * dm) for p in pts]])
                 a.set_colors(stroke=col); a.set_border(width=w); self.meta(a); a.update()
-            t.edit(f)
+            t.edit(f, pages=[pn])
         elif tool in ("rect", "ellipse"):
             if tiny:
                 return
             def f():
                 a = page.add_rect_annot(dr) if tool == "rect" else page.add_circle_annot(dr)
                 a.set_colors(stroke=col); a.set_border(width=w); self.meta(a); a.update()
-            t.edit(f)
+            t.edit(f, pages=[pn])
         elif tool in ("line", "arrow"):
             q0, q1 = pts[0] * dm, pts[-1] * dm
             def f():
@@ -3695,7 +3803,7 @@ class MainWindow(QMainWindow):
                 if tool == "arrow":
                     a.set_line_ends(fitz.PDF_ANNOT_LE_NONE, fitz.PDF_ANNOT_LE_OPEN_ARROW)
                 self.meta(a); a.update()
-            t.edit(f)
+            t.edit(f, pages=[pn])
         elif tool == "image":
             sg = cget("sig")
             if sg and os.path.exists(sg):
@@ -3708,7 +3816,7 @@ class MainWindow(QMainWindow):
             self.cfg.setValue("last_img", fn)
             im = QImage(fn)
             box = dr if not tiny and dr.width > 10 else fitz.Rect(p0.x, p0.y, p0.x + 150, p0.y + 150 * im.height() / max(1, im.width()))
-            t.edit(lambda: page.insert_image(box, filename=fn, keep_proportion=True))
+            t.edit(lambda: page.insert_image(box, filename=fn, keep_proportion=True), pages=[pn])
         elif tool == "stamp":
             name, ok = QInputDialog.getItem(self, "Stamp", "Stamp:", list(STAMPS), 0, False)
             if ok:
@@ -3718,24 +3826,24 @@ class MainWindow(QMainWindow):
                     page.draw_rect(box, color=c, width=2.5, radius=0.15)
                     add_text(page, fitz.Rect(box.x0, box.y0 + box.height * .12, box.x1, box.y1), name,
                              min(30, box.height * .55), c, "center", True)
-                t.edit(f)
+                t.edit(f, pages=[pn])
         elif tool == "edit":
             self.edit_text(t, page, pts[0])
         elif tool == "redact":
             if not tiny:
-                t.edit(lambda: page.add_redact_annot(dr, fill=self.redact_fill()))
+                t.edit(lambda: page.add_redact_annot(dr, fill=self.redact_fill()), pages=[pn])
         elif tool == "eraser":
             hit = next((a for a in page.annots() if a.rect.contains(p0)), None)
             if hit:
                 xref = hit.xref
-                t.edit(lambda: page.delete_annot(next(a for a in page.annots() if a.xref == xref)))
+                t.edit(lambda: page.delete_annot(next(a for a in page.annots() if a.xref == xref)), pages=[pn])
 
     def delete_selected(self):
         t = self.tab
         if not (t and self.sel):
             return
         pn, xref = self.sel; self.sel = None
-        t.edit(lambda: t.doc[pn].delete_annot(next(a for a in t.doc[pn].annots() if a.xref == xref)))
+        t.edit(lambda: t.doc[pn].delete_annot(next(a for a in t.doc[pn].annots() if a.xref == xref)), pages=[pn])
 
     def edit_annot_at(self, pn, pt):
         t = self.tab
